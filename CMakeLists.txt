@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 project(MyProject)
 
+set(CMAKE_BUILD_TYPE Debug)
+
 # 指定 C++ 标准（我们用 C++17，够新且稳定）
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
