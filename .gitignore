@@ -27,3 +27,6 @@ config.ini
 # 数据
 *.dat
 !lastrenew.dat
+
+# 个人文件
+brainstorm.md
