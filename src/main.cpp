@@ -31,11 +31,11 @@
 
 using namespace std;
 
-// 设置控制台编码为中文GBK
-void setConsoleEncoding() {
-    SetConsoleOutputCP(936);  // GBK编码
-    SetConsoleCP(936);        // 输入也使用GBK
-}
+// // 设置控制台编码为中文GBK
+// void setConsoleEncoding() {
+//     SetConsoleOutputCP(936);  // GBK编码
+//     SetConsoleCP(936);        // 输入也使用GBK
+// }
 
 struct Student {
     int id;
@@ -486,7 +486,7 @@ void auto_renew_score_and_rank() {
 
 // 主程序
 int main() {
-    setConsoleEncoding(); // 设置控制台编码
+    // setConsoleEncoding(); // 设置控制台编码
     
     load_students();
     load_rules();
@@ -512,9 +512,10 @@ int main() {
         show_ranking();
         show_rules();
         cout << "\n1. 管理规则\n2. 修改积分\n3. 修改学生信息\n4. 手动归零变化值\n5. 小组加分\n6. 设置\n7. 保存退出\n请通过键盘选择操作" << endl;
-        int choice;
-        cin >> choice;
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        string line;
+        getline(cin, line);   // 直接读取整行
+        if (line.empty()) continue;
+        int choice = stoi(line);  // 把字符串转成整数（如果输入非数字会抛异常，但可以捕获）
 
         switch (choice) {
             case 1: {
