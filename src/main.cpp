@@ -53,10 +53,30 @@ struct Rule {
 vector<Student> students;
 vector<Rule> rules;
 
+void log(const string& message, const string& level = "INFO") {
+    static const string log_filename = "./" + to_string(time(nullptr)) + ".log";
+
+    if (level == "DEBUG") {
+        # ifndef _DEBUG
+        return; // 在非调试模式下不输出DEBUG日志
+        # endif
+    }
+    time_t nowtime;
+    time(&nowtime);
+    struct tm* timeinfo = localtime(&nowtime);
+    char buffer[80];
+    strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", timeinfo);
+
+    ofstream fout(log_filename, ios::app); 
+    fout << "[" << level << "] " << buffer << ": " << message << endl;
+}
+
 // 文件操作函数
 void load_students() {
+    log("开始加载学生数据", "INFO");
     ifstream fin("students.dat");
     if (!fin) {
+        log("未找到学生数据文件，将自动创建该文件", "WARNING");
         cout << "未找到学生数据文件，将自动创建该文件" << endl;
         return;
     }
@@ -65,6 +85,7 @@ void load_students() {
     while (getline(fin, line)) {
         size_t pos1 = line.find('|');
         if (pos1 == string::npos) {
+            log("数据格式错误，请检查：" + line + "行", "WARNING");
             cout << "数据格式错误，请检查：" << line << "行" << endl;
             continue;
         }
@@ -75,6 +96,7 @@ void load_students() {
 
         size_t pos2 = line.find('|', pos1 + 1);
         if (pos2 == string::npos) {
+            log("姓名字段格式错误，请检查：" + line + "行", "WARNING");
             cout << "姓名字段格式错误，请检查：" << line << "行" << endl;
             continue;
         }
@@ -82,6 +104,7 @@ void load_students() {
 
         size_t pos3 = line.find('|', pos2 + 1);
         if (pos3 == string::npos) {
+            log("性别字段格式错误，请检查：" + line + "行", "WARNING");
             cout << "性别字段格式错误，请检查：" << line << "行" << endl;
             continue;
         }
@@ -89,6 +112,7 @@ void load_students() {
 
         size_t pos4 = line.find('|', pos3 + 1);
         if (pos4 == string::npos || pos4 + 1 > line.length()) {
+            log("旧积分字段格式错误，请检查：" + line + "行", "WARNING");
             cout << "旧积分字段格式错误，请检查：" << line << "行" << endl;
             continue;
         }
@@ -96,6 +120,7 @@ void load_students() {
 
         size_t pos5 = line.find('|', pos4 + 1);
         if (pos5 == string::npos || pos5 + 1 > line.length()) {
+            log("积分字段格式错误，请检查：" + line + "行", "WARNING");
             cout << "积分字段格式错误，请检查：" << line << "行" << endl;
             continue;
         }
@@ -103,6 +128,7 @@ void load_students() {
 
         size_t pos6 = line.find('|', pos5 + 1);
         if (pos6 == string::npos || pos6 + 1 > line.length()) {
+            log("旧排名字段格式错误，请检查：" + line + "行", "WARNING");
             cout << "旧排名字段格式错误，请检查：" << line << "行" << endl;
             continue;
         }
@@ -112,9 +138,11 @@ void load_students() {
         students.push_back(student);
     }
     fin.close();
+    log("学生数据加载完成，共加载 " + to_string(students.size()) + " 条记录", "INFO");
 }
 
 void save_students() {
+    log("开始保存学生数据", "INFO");
     ofstream fout("students.dat");
     for (const auto& student : students) {
         fout << student.id << "|"
@@ -126,11 +154,14 @@ void save_students() {
              << student.rank << "\n";
     }
     fout.close();
+    log("学生数据保存完成，共保存 " + to_string(students.size()) + " 条记录", "INFO");
 }
 
 void load_rules() {
+    log("开始加载规则数据", "INFO");
     ifstream fin("rules.dat");
     if (!fin) {
+        log("未找到规则文件，将自动创建该文件", "WARNING");
         cout << "未找到规则文件，将自动创建该文件" << endl;
         return;
     }
@@ -139,6 +170,7 @@ void load_rules() {
     while (getline(fin, line)) {
         size_t pos = line.find_last_of('|');
         if (pos == string::npos || pos + 1 >= line.length()) {
+            log("无效规则格式，请检查：" + line + "行", "WARNING");
             cout << "无效规则格式：" << line << "行" << endl;
             continue;
         }
@@ -147,23 +179,28 @@ void load_rules() {
         try {
             r.delta = stoi(line.substr(pos + 1));
         } catch (...) {
+            log("分值转换错误，请检查：" + line + "行", "WARNING");
             cout << "分值转换错误：" << line << "行" << endl;
             continue;
         }
         rules.push_back(r);
     }
     fin.close();
+    log("规则数据加载完成，共加载 " + to_string(rules.size()) + " 条记录", "INFO");
 }
 
 void save_rules() {
+    log("开始保存规则数据", "INFO");
     ofstream fout("rules.dat");
     for (size_t i = 0; i < rules.size(); i++) {
         fout << rules[i].desc << "|" << rules[i].delta << endl;
     }
     fout.close();
+    log("规则数据保存完成，共保存 " + to_string(rules.size()) + " 条记录", "INFO");
 }
 
 map<string, string> loadConfig(string filename) {
+    log("开始加载配置文件" + filename, "INFO");
     map<string, string> config;
 
     ifstream file(filename);
@@ -180,6 +217,7 @@ map<string, string> loadConfig(string filename) {
         file.close();
     }
     return config;
+    log("配置文件" + filename + "加载完成", "INFO");
 }
 
 uint64_t hash_password(const string& str) {
@@ -192,10 +230,14 @@ uint64_t hash_password(const string& str) {
 
 // 核心功能函数
 bool verify_password(uint64_t stored_hash) {
+    log("请求输入密码进行验证", "INFO");
     cout << "请输入密码：";
     string input;
     getline(cin, input);
     system("cls");
+    if (!hash_password(input) == stored_hash) log("密码验证失败", "INFO");
+
+    log("返回密码验证结果", "INFO");
     return (hash_password(input) == stored_hash);
 }
 
@@ -209,9 +251,11 @@ void show_rules() {
 }
 
 void add_rule() {
+    log("开始添加新规则", "INFO");
     Rule new_rule;
     cout << "请输入规则描述：";
     getline(cin, new_rule.desc);
+    log("获取到规则描述输入", "INFO");
 
     cout << "请输入规则分值（减分请加负号）：";
     string delta_str;
@@ -219,12 +263,15 @@ void add_rule() {
     try {
         new_rule.delta = stoi(delta_str);
     } catch (...) {
+        log("无效的分值输入！", "WARNING");
         cout << "无效的分值输入！" << endl;
         return;
     }
+    log("获取到规则分值输入", "INFO");
 
     rules.push_back(new_rule);
     cout << "规则添加成功！" << endl;
+    log("新规则添加成功", "INFO");
 }
 
 void show_ranking() {
@@ -280,6 +327,7 @@ void show_students() {
 }
 
 void togetherapply_rule() {
+    log("开始批量修改积分", "INFO");
     if (rules.empty()) {
         cout << "当前没有规则！" << endl;
         return;
@@ -291,18 +339,26 @@ void togetherapply_rule() {
     cin.ignore();
 
     if (rule_num < 1 || rule_num > static_cast<int>(rules.size())) {
+        log("无效的规则号输入：" + to_string(rule_num), "WARNING");
         cout << "无效的规则号！" << endl;
         return;
     }
+    log("获取到规则号", "INFO");
 
     int stu_id;
     while (true) {
+        static int count = 0;
+        count++;
+
         cout << "\n[学号]. 修改积分 \n0. 返回\n请选择";
         cout << "请输入学生学号：";
         cin >> stu_id;
         cin.ignore();
 
-        if (stu_id == 0) break;
+        if (stu_id == 0){ 
+            log("退出批量修改积分，共修改了 " + to_string(count) + " 个学生，应用规则：" + rules[rule_num].desc, "INFO");
+            break;
+        }
 
         auto it = find_if(students.begin(), students.end(), [stu_id](const Student& s) {
             return s.id == stu_id;
@@ -315,12 +371,16 @@ void togetherapply_rule() {
 
         it->score += rules[rule_num - 1].delta;
         cout << "修改成功，当前积分：" << it->score;
+
         show_students();
     }
+
 }
 
 void apply_rule() {
+    log("开始应用规则", "INFO");
     if (rules.empty()) {
+        log("当前没有规则！", "WARNING");
         cout << "当前没有规则！" << endl;
         return;
     }
@@ -329,8 +389,10 @@ void apply_rule() {
     cout << "请选择要应用的规则号：";
     cin >> rule_num;
     cin.ignore();
+    log("获取到规则号", "INFO");
 
     if (rule_num < 1 || rule_num > static_cast<int>(rules.size())) {
+        log("无效的规则号输入：" + to_string(rule_num), "WARNING");
         cout << "无效的规则号！" << endl;
         return;
     }
@@ -343,17 +405,21 @@ void apply_rule() {
     auto it = find_if(students.begin(), students.end(), [stu_id](const Student& s) {
         return s.id == stu_id;
     });
+    log("获取到学生学号", "INFO");
 
     if (it == students.end()) {
+        log("无效的学号输入：" + to_string(stu_id), "WARNING");
         cout << "无效的学号！" << endl;
         return;
     }
 
     it->score += rules[rule_num - 1].delta;
     cout << "修改成功，当前积分：" << it->score;
+    log("应用规则成功，规则：" + rules[rule_num - 1].desc, "INFO");
 }
 
 void modify_student() {
+    log("开始修改学生信息", "INFO");
     int id;
     cout << "请输入学号：";
     cin >> id;
@@ -362,8 +428,10 @@ void modify_student() {
     auto it = find_if(students.begin(), students.end(), [id](const Student& s) {
         return s.id == id;
     });
+    log("获取到学生学号", "INFO");
 
     if (it == students.end()) {
+        log("无效的学号输入：" + to_string(id), "WARNING");
         cout << "无效学号！" << endl;
         return;
     }
@@ -377,11 +445,13 @@ void modify_student() {
     string name;
     getline(cin, name);
     if (!name.empty()) it->name = name;
+    log("获取到学生新姓名", "INFO");
 
     cout << "请输入新性别（直接回车保留原性别）：";
     string gender;
     getline(cin, gender);
     if (!gender.empty()) it->gender = gender;
+    log("获取到学生新性别", "INFO");
 
     cout << "请输入新积分（直接回车保留原积分）：";
     string score_str;
@@ -390,14 +460,18 @@ void modify_student() {
         try {
             it->score = stoll(score_str);
         } catch (...) {
+            log("无效的积分输入：" + score_str, "WARNING");
             cout << "无效的积分输入！" << endl;
         }
     }
+    log("获取到学生新积分", "INFO");
 
     cout << "信息修改成功！" << endl;
+    log("修改学生信息结束", "INFO");
 }
 
 void apply_group_scores() {
+    log("尿袋开始","INFO");
     ifstream infile("group_scores.txt");
     if (!infile) {
         cout << "未找到小组加分文件，请生成小组加分文件" << endl;
@@ -446,23 +520,30 @@ void apply_group_scores() {
 
     save_students();
     cout << "小组加分成功添加！" << endl;
+    log("尿袋结束","INFO");
 }
 
 void renew_score_and_rank() {
+    log("开始更新分数和排名", "INFO");
     if (!students.empty()) {
         cout << "开始更新旧分数..." << endl;
         for (auto& student : students) {
             student.old_score = student.score;
         }
+        log("旧分数更新完成", "INFO");
+
         cout << "开始更新旧排名..." << endl;
         for (auto& student : students) {
             student.old_rank = student.rank;
         }
         cout << "更新完成" << endl;
+        log("旧排名更新完成", "INFO");
     }
+    log("更新分数和排名完成", "INFO");
 }
 
 void auto_renew_score_and_rank() {
+    log("开始检测分数和排名更新", "INFO");
     int renewtime = 604800; // 默认7天
     map<string, string> config = loadConfig("config.ini");
     if (config.count("renewtime")) {
@@ -470,31 +551,49 @@ void auto_renew_score_and_rank() {
             renewtime = stoi(config["renewtime"]);
         } catch (...) {}
     }
+    log("加载自动更新时间配置完成", "INFO");
 
+    log("开始获取当前时间戳", "INFO");
     time_t nowtime;
     time(&nowtime);
+    log("当前时间戳：" + to_string(nowtime), "INFO");
+
+    log("开始读取上次更新时间戳", "INFO");
     time_t lasttime = 0;
-    
     ifstream inFile("lastrenew.dat");
     if (inFile) inFile >> lasttime;
     inFile.close();
+    log("上次更新时间戳：" + to_string(lasttime), "INFO");
     
     if (nowtime - lasttime >= renewtime) {
+        log("检测到需要更新分数和排名", "INFO");
         renew_score_and_rank();
+
+        log("开始保存当前时间戳", "INFO");
+        ofstream outFile("lastrenew.dat");
+        outFile << nowtime;
+        outFile.close();
+        log("当前时间戳保存完成", "INFO");
     }
+
+
+    log("检测分数和排名更新完成", "INFO");
 }
 
 // 主程序
 int main() {
     // setConsoleEncoding(); // 设置控制台编码
-    
+    log("程序启动", "INFO");
+
     load_students();
     load_rules();
+    
     
     auto_renew_score_and_rank();
     
     map<string, string> config = loadConfig("config.ini");
 
+    log("计算正确密码哈希值", "INFO");
     uint64_t password_hash = 0;
     if (config.count("password")) {
         try {
@@ -505,6 +604,7 @@ int main() {
     } else {
         password_hash = hash_password("12345"); // 默认密码
     }
+    log("正确密码哈希值计算完成", "INFO");
     
     cout << "\n====== 班级积分管理系统 ======" << endl;
 
@@ -512,13 +612,21 @@ int main() {
         show_ranking();
         show_rules();
         cout << "\n1. 管理规则\n2. 修改积分\n3. 修改学生信息\n4. 手动归零变化值\n5. 小组加分\n6. 设置\n7. 保存退出\n请通过键盘选择操作" << endl;
+
+        int choice = 0;
         string line;
         getline(cin, line);   // 直接读取整行
         if (line.empty()) continue;
-        int choice = stoi(line);  // 把字符串转成整数（如果输入非数字会抛异常，但可以捕获）
+        try {
+            choice = stoi(line);  // 把字符串转成整数（如果输入非数字会抛异常，但可以捕获）
+        } catch (...) {
+            cout << "无效输入！" << endl;
+            continue;
+        }
 
         switch (choice) {
             case 1: {
+                log("进入管理规则分支", "INFO");
                 if (!verify_password(password_hash)) {
                     cout << "密码错误！" << endl;
                     break;
@@ -528,18 +636,25 @@ int main() {
                     int sub_choice;
                     cin >> sub_choice;
                     cin.ignore();
-                    if (sub_choice == 1) add_rule();
+                    if (sub_choice == 1) {
+                        log("用户选择添加规则", "INFO");
+                        add_rule();
+                    } 
                     else if (sub_choice == 2) {
+                        log("用户选择删除规则", "INFO");
                         show_rules();
                         cout << "请输入要删除的规则号：";
                         int num;
                         cin >> num;
                         cin.ignore();
+                        log("获取到要删除的规则号", "INFO");
                         if (num >= 1 && num <= static_cast<int>(rules.size())) {
                             rules.erase(rules.begin() + num - 1);
                             cout << "删除成功！" << endl;
+                            log("规则删除成功", "INFO");
                         } else {
                             cout << "无效的编号！" << endl;
+                            log("获取到无效的规则号", "WARNING");
                         }
                     } else break;
                 }
@@ -548,6 +663,7 @@ int main() {
             }
 
             case 2: {
+                log("进入修改积分分支", "INFO");
                 if (!verify_password(password_hash)) {
                     cout << "密码错误！" << endl;
                     break;
@@ -560,16 +676,24 @@ int main() {
                     cin >> sub_choice;
                     cin.ignore();
                     if (sub_choice == 1) {
+                        log("用户选择单个修改", "INFO");
                         apply_rule();
                     } else {
-                        if (sub_choice == 2) togetherapply_rule();
-                        else break;
+                        if (sub_choice == 2) {
+                            log("用户选择批量修改", "INFO");
+                            togetherapply_rule();
+                        }
+                        else {
+                            log("用户选择返回", "INFO");
+                            break;
+                        }
                     }
                 }
                 break;
             }
 
             case 3: {
+                log("进入修改学生信息分支", "INFO");
                 if (!verify_password(password_hash)) {
                     cout << "密码错误！" << endl;
                     break;
@@ -580,18 +704,27 @@ int main() {
                     int sub_choice;
                     cin >> sub_choice;
                     cin.ignore();
-                    if (sub_choice == 1) modify_student();
-                    else break;
+                    if (sub_choice == 1) {
+                        log("用户选择继续修改", "INFO");
+                        modify_student();
+                    }
+                    else {
+                        log("用户选择返回", "INFO");
+                        break;
+                    }
                 }
                 break;
             }
 
             case 4: {
+                log("进入归零变化值分支", "INFO");
                 renew_score_and_rank();
+                log("返回主菜单", "INFO");
                 break;
             }
 
             case 5: {
+                log("进入尿袋分支", "INFO");
                 if (!verify_password(password_hash)) {
                     cout << "密码错误！" << endl;
                     break;
@@ -609,6 +742,7 @@ int main() {
             }
             
             case 6: {
+                log("进入设置分支", "INFO");
                 if (!verify_password(password_hash)) {
                     cout << "密码错误！" << endl;
                     break;
@@ -619,40 +753,73 @@ int main() {
                     int sub_choice;
                     cin >> sub_choice;
                     cin.ignore();
+                    log("获取到设置选项", "INFO");
                     if (sub_choice == 1) {
+                        log("用户选择设置密码", "INFO");
+                        log("开始获取新密码输入", "INFO");
                         cout << "输入新密码: ";
                         string new_pass;
                         getline(cin, new_pass);
+                        log("获取到新密码输入", "INFO");
+
+                        log("计算新密码哈希值", "INFO");
                         password_hash = hash_password(new_pass);
+                        log("新密码哈希值计算完成", "INFO");
+                        
+                        log("开始保存新密码哈希值到配置文件", "INFO");
                         ofstream file("config.ini", ios::app);
                         file << "password=" << password_hash << "\n";
                         file.close();
+                        log("新密码哈希值保存完成", "INFO");
+
                         cout << "密码已更新！" << endl;
+                        log("密码设置完成", "INFO");
                     }
                     else if (sub_choice == 2) {
+                        log("用户选择设置归零频率", "INFO");
+
+                        log("开始获取新归零频率输入", "INFO");
                         cout << "输入新归零频率（单位：天。请输入纯数字）: ";
                         string new_time_day_str;
                         getline(cin, new_time_day_str);
+                        log("获取到新归零频率字符串输入", "INFO");
+
+                        log("开始计算归零频率秒数", "INFO");
                         int new_time_num = stoi(new_time_day_str) * 86400;
+                        log("归零频率秒数计算完成", "INFO");
+
+                        log("转换为字符串", "INFO");
                         string new_time = to_string(new_time_num);
+                        log("转换完成", "INFO");
+
+                        log("开始保存新归零频率到配置文件", "INFO");
                         ofstream file("config.ini", ios::app);
                         file << "renewtime=" << new_time << "\n"; 
                         file.close();
+                        log("新归零频率保存完成", "INFO");
+
                         cout << "归零频率已更新！" << endl;						 
+                        log("归零频率已更新", "INFO");
                     }
-                    else break;
+                    else {
+                        log("用户选择返回", "INFO");
+                        break;
+                    }
                 }
                 break;
             }
             
             case 7: {
+                log("进入保存数据分支", "INFO");
                 save_students();
                 save_rules();
                 cout << "数据已保存，感谢使用！" << endl;
+                log("程序退出", "INFO");
                 return 0;
             }
 
             default: {
+                log("用户输入了无效选择", "WARNING");
                 cout << "无效的选择！" << endl;
                 break;
             }
