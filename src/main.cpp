@@ -28,6 +28,8 @@
 #include <cstdint>
 #include <ctime>
 #include <windows.h>
+#include <curl/curl.h>
+#include "json.hpp"
 
 using namespace std;
 
@@ -70,6 +72,45 @@ void log(const string& message, const string& level = "INFO") {
     ofstream fout(log_filename, ios::app); 
     fout << "[" << level << "] " << buffer << ": " << message << endl;
 }
+
+// -------------------- 网络请求模块（测试用） --------------------
+size_t write_callback(void* contents, size_t size, size_t nmemb, string* output) {
+    size_t total_size = size * nmemb;
+    output->append((char*)contents, total_size);
+    return total_size;
+}
+
+string fetch_latest_release_json() {
+    CURL* curl = curl_easy_init();
+    string response;
+    
+    if (curl) {
+        // 设置 GitHub API 地址
+        curl_easy_setopt(curl, CURLOPT_URL, 
+            "https://api.github.com/repos/ShiMingXuanSimon/repo_for_test/releases/latest");
+        
+        // 设置回调函数，让 libcurl 把收到的数据往 response 里塞
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_callback);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+        
+        // 临时关闭 SSL 证书验证（仅开发阶段，避免你折腾 CA 证书）
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+        
+        // GitHub API 强制要求 User-Agent，否则返回 403
+        curl_easy_setopt(curl, CURLOPT_USERAGENT, "ClassManager/1.0");
+        
+        // 执行网络请求
+        CURLcode res = curl_easy_perform(curl);
+        if (res != CURLE_OK) {
+            log("网络请求失败: " + string(curl_easy_strerror(res)), "ERROR");
+        }
+        
+        curl_easy_cleanup(curl);
+    }
+    return response;
+}
+//-------------------- 网络请求模块（测试用）结束 --------------------
 
 // 文件操作函数
 void load_students() {
@@ -584,6 +625,11 @@ void auto_renew_score_and_rank() {
 int main() {
     // setConsoleEncoding(); // 设置控制台编码
     log("程序启动", "INFO");
+
+    log("开始抓取最新版本信息", "INFO");
+    string json_data = fetch_latest_release_json();
+    log("抓取到JSON: ", "INFO");
+    cout << "抓取到的 JSON: " << json_data << endl;
 
     load_students();
     load_rules();
