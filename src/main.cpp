@@ -80,6 +80,11 @@ size_t write_callback(void* contents, size_t size, size_t nmemb, string* output)
     return total_size;
 }
 
+// 专门给下载用的文件写入回调（普通函数，不搞 Lambda）
+size_t write_file_callback(void* contents, size_t size, size_t nmemb, FILE* stream) {
+    return fwrite(contents, size, nmemb, stream);
+}
+
 string fetch_latest_release_json() {
     log("开始抓取最新版本信息", "INFO");
 
@@ -114,6 +119,54 @@ string fetch_latest_release_json() {
     return response;
 }
 
+bool download_release_asset(const string& url, const string& save_path) {
+    log("开始下载新版本安装包", "INFO");
+    
+    //log("1", "INFO");
+    CURL* curl = curl_easy_init();
+    if (!curl) {
+        log("初始化curl失败", "ERROR");
+        return false;
+    }
+
+    //log("2", "INFO");
+    FILE* fp = fopen(save_path.c_str(), "wb");
+    if (!fp) {
+        log("无法创建本地文件: " + save_path, "ERROR");
+        curl_easy_cleanup(curl);
+        return false;
+    }
+
+    log("配置curl参数", "INFO");
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_file_callback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);  // 关键：跟随重定向
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "ClassManager/1.0");
+    // ------------------- 新增：强制超时（解决卡死问题） -------------------
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);           // 整个请求最多等 30 秒
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);    // 建立连接最多等 10 秒
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);           // 避免信号干扰（Windows 下必加）
+    // -----------------------------------------------------------------
+    log("配置curl参数完成", "INFO");
+
+    //log("3", "INFO");
+    CURLcode res = curl_easy_perform(curl);
+    //log("4", "INFO");
+    fclose(fp);
+    //log("5", "INFO");
+    curl_easy_cleanup(curl);
+    //log("6", "INFO");
+    
+    if (res != CURLE_OK) {
+        log("下载失败: " + string(curl_easy_strerror(res)), "ERROR");
+        return false;
+    }
+    log("下载成功: " + save_path, "INFO");
+    return true;
+}
 //-------------------- 网络请求模块（测试用）结束 --------------------
 
 void parse_version_number(){
@@ -145,7 +198,7 @@ void parse_version_number(){
                 string save_path = "./" + asset_name;
 
                 //REMOVE BEFORE TAKEOFF !
-                bool ok = download_release_asset("https://mirrors.tuna.tsinghua.edu.cn/github-release/7zip/7zip/23.01/7z2301-x64.exe", save_path);
+                bool ok = download_release_asset(download_url, save_path);
                 //--REMOVE BEFORE TAKEOFF !
 
                 if (ok) {
