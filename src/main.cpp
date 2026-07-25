@@ -81,6 +81,8 @@ size_t write_callback(void* contents, size_t size, size_t nmemb, string* output)
 }
 
 string fetch_latest_release_json() {
+    log("开始抓取最新版本信息", "INFO");
+
     CURL* curl = curl_easy_init();
     string response;
     
@@ -108,9 +110,60 @@ string fetch_latest_release_json() {
         
         curl_easy_cleanup(curl);
     }
+    log("抓取最新版本信息完成", "INFO");
     return response;
 }
+
 //-------------------- 网络请求模块（测试用）结束 --------------------
+
+void parse_version_number(){
+    log("开始解析最新版本号", "INFO");
+
+    string json_data = fetch_latest_release_json();
+    if (!json_data.empty()) {
+        try {
+            auto json_obj = nlohmann::json::parse(json_data);
+            string latest_tag = json_obj["tag_name"];  // 提取 tag_name0 
+            cout << "远程最新版本: " << latest_tag << endl;
+            log("远程最新版本: " + latest_tag, "INFO");
+            
+            // 临时硬编码一个本地版本号用于对比（后面你会挪到配置文件里）
+            const string current_version = "v0.0.1"; 
+            cout << "当前本地版本: " << current_version << endl;
+            log("当前本地版本: " + current_version, "INFO");
+
+            if (latest_tag != current_version) {
+                cout << "发现新版本！" << endl;
+                log("发现新版本" + latest_tag, "INFO");
+                    
+                // 新增：拿到第一个资产的下载链接和文件名
+                string asset_name = json_obj["assets"][0]["name"];
+                string download_url = json_obj["assets"][0]["browser_download_url"];
+                cout << "准备下载: " << asset_name << endl;
+                
+                // 调用下载函数（存到当前目录，文件名用原始名称）
+                string save_path = "./" + asset_name;
+
+                //REMOVE BEFORE TAKEOFF !
+                bool ok = download_release_asset("https://mirrors.tuna.tsinghua.edu.cn/github-release/7zip/7zip/23.01/7z2301-x64.exe", save_path);
+                //--REMOVE BEFORE TAKEOFF !
+
+                if (ok) {
+                    cout << "下载完成，文件保存在: " << save_path << endl;
+                }
+                else {
+                    cout << "下载失败，请查看日志。" << endl;
+                }
+            
+            } else {
+                cout << "已是最新版本。" << endl;
+            }
+        } catch (const exception& e) {
+            log("解析JSON失败: " + string(e.what()), "ERROR");
+        }
+    }
+    log("最新版本号解析完成", "INFO");
+}
 
 // 文件操作函数
 void load_students() {
@@ -626,10 +679,9 @@ int main() {
     // setConsoleEncoding(); // 设置控制台编码
     log("程序启动", "INFO");
 
-    log("开始抓取最新版本信息", "INFO");
-    string json_data = fetch_latest_release_json();
-    log("抓取到JSON: ", "INFO");
-    cout << "抓取到的 JSON: " << json_data << endl;
+    log("开始检查最新版本", "INFO");
+    parse_version_number();
+    log("最新版本检查完成", "INFO");
 
     load_students();
     load_rules();
