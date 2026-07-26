@@ -73,7 +73,7 @@ void log(const string& message, const string& level = "INFO") {
     fout << "[" << level << "] " << buffer << ": " << message << endl;
 }
 
-// -------------------- 网络请求模块（测试用） --------------------
+// -------------------- 网络请求模块 --------------------
 size_t write_callback(void* contents, size_t size, size_t nmemb, string* output) {
     size_t total_size = size * nmemb;
     output->append((char*)contents, total_size);
@@ -101,8 +101,10 @@ string fetch_latest_release_json() {
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
         
         // 临时关闭 SSL 证书验证（仅开发阶段，避免你折腾 CA 证书）
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+        // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+        // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+        curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+        curl_easy_setopt(curl, CURLOPT_CAINFO, "cacert.pem");
         
         // GitHub API 强制要求 User-Agent，否则返回 403
         curl_easy_setopt(curl, CURLOPT_USERAGENT, "ClassManager/1.0");
@@ -122,14 +124,12 @@ string fetch_latest_release_json() {
 bool download_release_asset(const string& url, const string& save_path) {
     log("开始下载新版本安装包", "INFO");
     
-    //log("1", "INFO");
     CURL* curl = curl_easy_init();
     if (!curl) {
         log("初始化curl失败", "ERROR");
         return false;
     }
 
-    //log("2", "INFO");
     FILE* fp = fopen(save_path.c_str(), "wb");
     if (!fp) {
         log("无法创建本地文件: " + save_path, "ERROR");
@@ -142,23 +142,23 @@ bool download_release_asset(const string& url, const string& save_path) {
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_file_callback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);  // 关键：跟随重定向
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "cacert.pem");
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "ClassManager/1.0");
-    // ------------------- 新增：强制超时（解决卡死问题） -------------------
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);           // 整个请求最多等 30 秒
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);    // 建立连接最多等 10 秒
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);           // 避免信号干扰（Windows 下必加）
-    // -----------------------------------------------------------------
+    // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "cacert.pem");
     log("配置curl参数完成", "INFO");
 
-    //log("3", "INFO");
     CURLcode res = curl_easy_perform(curl);
-    //log("4", "INFO");
     fclose(fp);
-    //log("5", "INFO");
     curl_easy_cleanup(curl);
-    //log("6", "INFO");
     
     if (res != CURLE_OK) {
         log("下载失败: " + string(curl_easy_strerror(res)), "ERROR");
@@ -167,7 +167,7 @@ bool download_release_asset(const string& url, const string& save_path) {
     log("下载成功: " + save_path, "INFO");
     return true;
 }
-//-------------------- 网络请求模块（测试用）结束 --------------------
+//-------------------- 网络请求模块 结束 --------------------
 
 void parse_version_number(){
     log("开始解析最新版本号", "INFO");
@@ -196,10 +196,7 @@ void parse_version_number(){
                 
                 // 调用下载函数（存到当前目录，文件名用原始名称）
                 string save_path = "./" + asset_name;
-
-                //REMOVE BEFORE TAKEOFF !
                 bool ok = download_release_asset(download_url, save_path);
-                //--REMOVE BEFORE TAKEOFF !
 
                 if (ok) {
                     cout << "下载完成，文件保存在: " << save_path << endl;
