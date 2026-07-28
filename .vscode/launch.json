@@ -5,7 +5,7 @@
             "name": "Debug MyProject",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/build/MyProject.exe",
+            "program": "${workspaceFolder}/build/CSMS.exe",
             "args": [],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",
