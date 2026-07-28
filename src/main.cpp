@@ -52,6 +52,10 @@ struct Rule {
     int delta;
 };
 
+struct Version {
+    int major, minor, patch;
+};
+
 vector<Student> students;
 vector<Rule> rules;
 
@@ -169,6 +173,37 @@ bool download_release_asset(const string& url, const string& save_path) {
 }
 //-------------------- 网络请求模块 结束 --------------------
 
+Version parse_version(const string& ver_str) {
+    Version v = {0, 0, 0};
+    string clean = ver_str;
+    
+    // 去掉开头的 'v' 或 'V'
+    if (!clean.empty() && (clean[0] == 'v' || clean[0] == 'V')) {
+        clean = clean.substr(1);
+    }
+
+    // 按 '.' 分割
+    stringstream ss(clean);
+    string part;
+    vector<int> parts;
+    while (getline(ss, part, '.')) {
+        parts.push_back(stoi(part));  // stoi 把字符串转数字
+    }
+
+    // 填充到结构体，不足的补 0（比如 "v1" 等同于 1.0.0）
+    if (parts.size() > 0) v.major = parts[0];
+    if (parts.size() > 1) v.minor = parts[1];
+    if (parts.size() > 2) v.patch = parts[2];
+    return v;
+}
+
+// 比较两个版本：返回 true 如果 a > b
+bool is_version_greater(const Version& a, const Version& b) {
+    if (a.major != b.major) return a.major > b.major;
+    if (a.minor != b.minor) return a.minor > b.minor;
+    return a.patch > b.patch;
+}
+
 void parse_version_number(){
     log("开始解析最新版本号", "INFO");
 
@@ -179,13 +214,16 @@ void parse_version_number(){
             string latest_tag = json_obj["tag_name"];  // 提取 tag_name0 
             cout << "远程最新版本: " << latest_tag << endl;
             log("远程最新版本: " + latest_tag, "INFO");
-            
-            // 临时硬编码一个本地版本号用于对比（后面你会挪到配置文件里）
-            const string current_version = "v0.0.1"; 
+
+            const string current_version = APP_VERSION;   // 这里的 APP_VERSION 是 CMake 传进来的宏
             cout << "当前本地版本: " << current_version << endl;
             log("当前本地版本: " + current_version, "INFO");
 
-            if (latest_tag != current_version) {
+            // 解析并比较版本
+            Version remote_ver = parse_version(latest_tag);
+            Version local_ver = parse_version(current_version);
+
+            if (is_version_greater(remote_ver, local_ver)) {
                 cout << "发现新版本！" << endl;
                 log("发现新版本" + latest_tag, "INFO");
                     
@@ -728,6 +766,7 @@ void auto_renew_score_and_rank() {
 int main() {
     // setConsoleEncoding(); // 设置控制台编码
     log("程序启动", "INFO");
+    log("程序启动", "DEBUG");
 
     log("开始检查最新版本", "INFO");
     parse_version_number();
