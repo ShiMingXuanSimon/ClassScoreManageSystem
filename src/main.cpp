@@ -204,53 +204,103 @@ bool is_version_greater(const Version& a, const Version& b) {
     return a.patch > b.patch;
 }
 
-void parse_version_number(){
+string parse_version_number(string json_data){
     log("开始解析最新版本号", "INFO");
+    string latest_tag;
 
-    string json_data = fetch_latest_release_json();
+    // string json_data = fetch_latest_release_json();
     if (!json_data.empty()) {
         try {
             auto json_obj = nlohmann::json::parse(json_data);
-            string latest_tag = json_obj["tag_name"];  // 提取 tag_name0 
+            latest_tag = json_obj["tag_name"];  // 提取 tag_name0 
             cout << "远程最新版本: " << latest_tag << endl;
             log("远程最新版本: " + latest_tag, "INFO");
-
-            const string current_version = APP_VERSION;   // 这里的 APP_VERSION 是 CMake 传进来的宏
-            cout << "当前本地版本: " << current_version << endl;
-            log("当前本地版本: " + current_version, "INFO");
-
-            // 解析并比较版本
-            Version remote_ver = parse_version(latest_tag);
-            Version local_ver = parse_version(current_version);
-
-            if (is_version_greater(remote_ver, local_ver)) {
-                cout << "发现新版本！" << endl;
-                log("发现新版本" + latest_tag, "INFO");
-                    
-                // 新增：拿到第一个资产的下载链接和文件名
-                string asset_name = json_obj["assets"][0]["name"];
-                string download_url = json_obj["assets"][0]["browser_download_url"];
-                cout << "准备下载: " << asset_name << endl;
-                
-                // 调用下载函数（存到当前目录，文件名用原始名称）
-                string save_path = "./" + asset_name;
-                bool ok = download_release_asset(download_url, save_path);
-
-                if (ok) {
-                    cout << "下载完成，文件保存在: " << save_path << endl;
-                }
-                else {
-                    cout << "下载失败，请查看日志。" << endl;
-                }
-            
-            } else {
-                cout << "已是最新版本。" << endl;
-            }
         } catch (const exception& e) {
             log("解析JSON失败: " + string(e.what()), "ERROR");
         }
     }
     log("最新版本号解析完成", "INFO");
+    return latest_tag;
+}
+
+string parse_download_url(string json_data){
+    log("开始解析下载链接", "INFO");
+
+    string download_url;
+    if (!json_data.empty()) {
+        try {
+            auto json_obj = nlohmann::json::parse(json_data);
+            download_url = json_obj["assets"][0]["browser_download_url"];
+            log("下载链接: " + download_url, "INFO");
+        } catch (const exception& e) {
+            log("解析JSON失败: " + string(e.what()), "ERROR");
+        }
+    }
+    log("下载链接解析完成", "INFO");
+    return download_url;
+}
+
+string parse_asset_name(const string& json_data) {
+    log("开始解析资产名称", "INFO");
+
+    string asset_name;
+    if (!json_data.empty()) {
+        try {
+            auto json_obj = nlohmann::json::parse(json_data);
+            asset_name = json_obj["assets"][0]["name"];
+            log("资产名称: " + asset_name, "INFO");
+        } catch (const exception& e) {
+            log("解析JSON失败: " + string(e.what()), "ERROR");
+        }
+    }
+    log("资产名称解析完成", "INFO");
+    return asset_name;
+}
+
+bool check_for_updates(const string& json_data) {
+    log("开始检查更新", "INFO");
+    
+    bool is_not_latest = false;
+
+    string latest_tag = parse_version_number(json_data);
+
+    const string current_version = APP_VERSION;   // 这里的 APP_VERSION 是 CMake 传进来的宏
+    cout << "当前本地版本: " << current_version << endl;
+    log("当前本地版本: " + current_version, "INFO");
+
+    // 解析并比较版本      
+    Version remote_ver = parse_version(latest_tag);
+    Version local_ver = parse_version(current_version);
+                
+    if (is_version_greater(remote_ver, local_ver)) {        
+        cout << "发现新版本！" << endl;
+        log("发现新版本" + latest_tag, "INFO");
+        is_not_latest = true;
+
+    } else {
+        cout << "已是最新版本。" << endl;
+    }
+
+    log("检查更新完成", "INFO");
+    return is_not_latest;
+}
+
+void update(const string& json_data){
+    string asset_name = parse_asset_name(json_data);
+    string download_url = parse_download_url(json_data);
+
+    cout << "准备下载: " << asset_name << endl;
+
+    // 调用下载函数（存到当前目录，文件名用原始名称）
+    string save_path = "./" + asset_name;
+    bool ok = download_release_asset(download_url, save_path);
+
+    if (ok) {
+        cout << "下载完成，文件保存在: " << save_path << endl;
+    }
+    else {
+       cout << "下载失败，请查看日志。" << endl;
+    }
 }
 
 // 文件操作函数
@@ -768,9 +818,23 @@ int main() {
     log("程序启动", "INFO");
     log("程序启动", "DEBUG");
 
-    log("开始检查最新版本", "INFO");
-    parse_version_number();
-    log("最新版本检查完成", "INFO");
+    log("开始自动更新流程", "INFO");
+    string json_data = fetch_latest_release_json();
+    if (check_for_updates(json_data) == true) {
+        cout << "发现新版本，是否下载？(y/n): ";
+        log("询问用户是否下载新版本", "INFO");
+        char choice;
+        cin >> choice;
+        cin.ignore();
+        if (choice == 'y' || choice == 'Y') {
+            log("用户选择下载新版本", "INFO");
+            update(json_data);
+        }
+        else {
+            log("用户选择不下载新版本", "INFO");
+        }
+    }
+    log("自动更新流程完成", "INFO");
 
     load_students();
     load_rules();
