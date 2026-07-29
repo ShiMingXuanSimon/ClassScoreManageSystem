@@ -26,7 +26,6 @@ config.ini
 
 # 数据
 *.dat
-!lastrenew.dat
 
 # 日志
 *.log
