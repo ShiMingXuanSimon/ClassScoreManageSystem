@@ -28,6 +28,8 @@
 #include <cstdint>
 #include <ctime>
 #include <windows.h>
+#include <curl/curl.h>
+#include "json.hpp"
 
 using namespace std;
 
@@ -50,6 +52,10 @@ struct Rule {
     int delta;
 };
 
+struct Version {
+    int major, minor, patch;
+};
+
 vector<Student> students;
 vector<Rule> rules;
 
@@ -69,6 +75,232 @@ void log(const string& message, const string& level = "INFO") {
 
     ofstream fout(log_filename, ios::app); 
     fout << "[" << level << "] " << buffer << ": " << message << endl;
+}
+
+// -------------------- 网络请求模块 --------------------
+size_t write_callback(void* contents, size_t size, size_t nmemb, string* output) {
+    size_t total_size = size * nmemb;
+    output->append((char*)contents, total_size);
+    return total_size;
+}
+
+// 专门给下载用的文件写入回调（普通函数，不搞 Lambda）
+size_t write_file_callback(void* contents, size_t size, size_t nmemb, FILE* stream) {
+    return fwrite(contents, size, nmemb, stream);
+}
+
+string fetch_latest_release_json() {
+    log("开始抓取最新版本信息", "INFO");
+
+    CURL* curl = curl_easy_init();
+    string response;
+    
+    if (curl) {
+        // 设置 GitHub API 地址
+        curl_easy_setopt(curl, CURLOPT_URL, 
+            "https://api.github.com/repos/ShiMingXuanSimon/repo_for_test/releases/latest");
+        
+        // 设置回调函数，让 libcurl 把收到的数据往 response 里塞
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_callback);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+        
+        // 临时关闭 SSL 证书验证（仅开发阶段，避免你折腾 CA 证书）
+        // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+        // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+        curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+        curl_easy_setopt(curl, CURLOPT_CAINFO, "cacert.pem");
+        
+        // GitHub API 强制要求 User-Agent，否则返回 403
+        curl_easy_setopt(curl, CURLOPT_USERAGENT, "ClassManager/1.0");
+        
+        // 执行网络请求
+        CURLcode res = curl_easy_perform(curl);
+        if (res != CURLE_OK) {
+            log("网络请求失败: " + string(curl_easy_strerror(res)), "ERROR");
+        }
+        
+        curl_easy_cleanup(curl);
+    }
+    log("抓取最新版本信息完成", "INFO");
+    return response;
+}
+
+bool download_release_asset(const string& url, const string& save_path) {
+    log("开始下载新版本安装包", "INFO");
+    
+    CURL* curl = curl_easy_init();
+    if (!curl) {
+        log("初始化curl失败", "ERROR");
+        return false;
+    }
+
+    FILE* fp = fopen(save_path.c_str(), "wb");
+    if (!fp) {
+        log("无法创建本地文件: " + save_path, "ERROR");
+        curl_easy_cleanup(curl);
+        return false;
+    }
+
+    log("配置curl参数", "INFO");
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_file_callback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);  // 关键：跟随重定向
+    // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "cacert.pem");
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "ClassManager/1.0");
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);           // 整个请求最多等 30 秒
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);    // 建立连接最多等 10 秒
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);           // 避免信号干扰（Windows 下必加）
+    // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    // curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "cacert.pem");
+    log("配置curl参数完成", "INFO");
+
+    CURLcode res = curl_easy_perform(curl);
+    fclose(fp);
+    curl_easy_cleanup(curl);
+    
+    if (res != CURLE_OK) {
+        log("下载失败: " + string(curl_easy_strerror(res)), "ERROR");
+        return false;
+    }
+    log("下载成功: " + save_path, "INFO");
+    return true;
+}
+//-------------------- 网络请求模块 结束 --------------------
+
+Version parse_version(const string& ver_str) {
+    Version v = {0, 0, 0};
+    string clean = ver_str;
+    
+    // 去掉开头的 'v' 或 'V'
+    if (!clean.empty() && (clean[0] == 'v' || clean[0] == 'V')) {
+        clean = clean.substr(1);
+    }
+
+    // 按 '.' 分割
+    stringstream ss(clean);
+    string part;
+    vector<int> parts;
+    while (getline(ss, part, '.')) {
+        parts.push_back(stoi(part));  // stoi 把字符串转数字
+    }
+
+    // 填充到结构体，不足的补 0（比如 "v1" 等同于 1.0.0）
+    if (parts.size() > 0) v.major = parts[0];
+    if (parts.size() > 1) v.minor = parts[1];
+    if (parts.size() > 2) v.patch = parts[2];
+    return v;
+}
+
+// 比较两个版本：返回 true 如果 a > b
+bool is_version_greater(const Version& a, const Version& b) {
+    if (a.major != b.major) return a.major > b.major;
+    if (a.minor != b.minor) return a.minor > b.minor;
+    return a.patch > b.patch;
+}
+
+string parse_version_number(string json_data){
+    log("开始解析最新版本号", "INFO");
+    string latest_tag;
+
+    // string json_data = fetch_latest_release_json();
+    if (!json_data.empty()) {
+        try {
+            auto json_obj = nlohmann::json::parse(json_data);
+            latest_tag = json_obj["tag_name"];  // 提取 tag_name0 
+            cout << "远程最新版本: " << latest_tag << endl;
+            log("远程最新版本: " + latest_tag, "INFO");
+        } catch (const exception& e) {
+            log("解析JSON失败: " + string(e.what()), "ERROR");
+        }
+    }
+    log("最新版本号解析完成", "INFO");
+    return latest_tag;
+}
+
+string parse_download_url(string json_data){
+    log("开始解析下载链接", "INFO");
+
+    string download_url;
+    if (!json_data.empty()) {
+        try {
+            auto json_obj = nlohmann::json::parse(json_data);
+            download_url = json_obj["assets"][0]["browser_download_url"];
+            log("下载链接: " + download_url, "INFO");
+        } catch (const exception& e) {
+            log("解析JSON失败: " + string(e.what()), "ERROR");
+        }
+    }
+    log("下载链接解析完成", "INFO");
+    return download_url;
+}
+
+string parse_asset_name(const string& json_data) {
+    log("开始解析资产名称", "INFO");
+
+    string asset_name;
+    if (!json_data.empty()) {
+        try {
+            auto json_obj = nlohmann::json::parse(json_data);
+            asset_name = json_obj["assets"][0]["name"];
+            log("资产名称: " + asset_name, "INFO");
+        } catch (const exception& e) {
+            log("解析JSON失败: " + string(e.what()), "ERROR");
+        }
+    }
+    log("资产名称解析完成", "INFO");
+    return asset_name;
+}
+
+bool check_for_updates(const string& json_data) {
+    log("开始检查更新", "INFO");
+    
+    bool is_not_latest = false;
+
+    string latest_tag = parse_version_number(json_data);
+
+    const string current_version = APP_VERSION;   // 这里的 APP_VERSION 是 CMake 传进来的宏
+    cout << "当前本地版本: " << current_version << endl;
+    log("当前本地版本: " + current_version, "INFO");
+
+    // 解析并比较版本      
+    Version remote_ver = parse_version(latest_tag);
+    Version local_ver = parse_version(current_version);
+                
+    if (is_version_greater(remote_ver, local_ver)) {        
+        cout << "发现新版本！" << endl;
+        log("发现新版本" + latest_tag, "INFO");
+        is_not_latest = true;
+
+    } else {
+        cout << "已是最新版本。" << endl;
+    }
+
+    log("检查更新完成", "INFO");
+    return is_not_latest;
+}
+
+void update(const string& json_data){
+    string asset_name = parse_asset_name(json_data);
+    string download_url = parse_download_url(json_data);
+
+    cout << "准备下载: " << asset_name << endl;
+
+    // 调用下载函数（存到当前目录，文件名用原始名称）
+    string save_path = "./" + asset_name;
+    bool ok = download_release_asset(download_url, save_path);
+
+    if (ok) {
+        cout << "下载完成，文件保存在: " << save_path << endl;
+    }
+    else {
+       cout << "下载失败，请查看日志。" << endl;
+    }
 }
 
 // 文件操作函数
@@ -584,6 +816,25 @@ void auto_renew_score_and_rank() {
 int main() {
     // setConsoleEncoding(); // 设置控制台编码
     log("程序启动", "INFO");
+    log("程序启动", "DEBUG");
+
+    log("开始自动更新流程", "INFO");
+    string json_data = fetch_latest_release_json();
+    if (check_for_updates(json_data) == true) {
+        cout << "发现新版本，是否下载？(y/n): ";
+        log("询问用户是否下载新版本", "INFO");
+        char choice;
+        cin >> choice;
+        cin.ignore();
+        if (choice == 'y' || choice == 'Y') {
+            log("用户选择下载新版本", "INFO");
+            update(json_data);
+        }
+        else {
+            log("用户选择不下载新版本", "INFO");
+        }
+    }
+    log("自动更新流程完成", "INFO");
 
     load_students();
     load_rules();
