@@ -14,7 +14,13 @@
 
 ## 注意
 
-本软件仅支持单机使用。由于作者后续要将这个控制台应用改为服务器端并开发客户端，作者会在2025年8月1日停止支持这个项目，转而基于它开发[ClassPointsManagementSystem](https://github.com/ShiMingXuanSimon/ClassPointsManagementSystem) （顺便修改一下名称的翻译错误）。
+本软件仅支持单机使用。
+
+尽管我曾说过，由于后续要将这个控制台应用改为服务器端并开发客户端，我会在2025年8月1日停止支持这个项目，转而基于它开发**ClassPointsManagementSystem**。但计划有变。
+
+作者会在一小段时间内继续为该软件添加新功能并发布**v1.0.0**，随后弃用并存档这个仓库，并开始开发经过全新设计的[Points](https://github.com/SECTL/Points)。全新的底层架构、更快的速度、优雅的UI，敬请期待。
+
+ClassScoreManageSystem停止支持的时间未定。
 
 ## 更新日志
 
@@ -42,7 +48,13 @@ The code is not all written by me, but the other person (he is my classmate) doe
 
 ## Attention
 
-This software only supports stand-alone use. Due to the author's subsequent moving it to sever-side and devenloping client-side app, the author will stop supporting the repository on August 1, 2025 and develop [ClassPointsManagementSystem](https://github.com/ShiMingXuanSimon/ClassPointsManagementSystem) based on it instead. (By the way, I fixed the translation error of the name)
+This software only supports stand-alone use. 
+
+Although I previously said that I would stop supporting this project on August 1, 2025, and instead develop ClassPointsManagementSystem based on it, because I would later convert this console application to a server-side application and develop a client, the plan has changed.
+
+The author will continue to add new features to this software for a short period of time and release v1.0.0, after which this repository will be deprecated and archived, and development will begin on the completely redesigned [Points](https://github.com/SECTL/Points). A brand new underlying architecture, faster speed, and an elegant UI — stay tuned.
+
+The end-of-support date for ClassScoreManageSystem has not yet been determined.
 
 ## Changelog  
 
