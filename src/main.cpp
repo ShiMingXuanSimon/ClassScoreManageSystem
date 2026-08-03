@@ -33,11 +33,11 @@
 
 using namespace std;
 
-// // 设置控制台编码为中文GBK
-// void setConsoleEncoding() {
-//     SetConsoleOutputCP(936);  // GBK编码
-//     SetConsoleCP(936);        // 输入也使用GBK
-// }
+// 设置控制台编码为中文GBK
+void setConsoleEncoding() {
+    SetConsoleOutputCP(936);  // GBK编码
+    SetConsoleCP(936);        // 输入也使用GBK
+}
 
 struct Student {
     int id;
@@ -98,7 +98,7 @@ string fetch_latest_release_json() {
     if (curl) {
         // 设置 GitHub API 地址
         curl_easy_setopt(curl, CURLOPT_URL, 
-            "https://api.github.com/repos/ShiMingXuanSimon/repo_for_test/releases/latest");
+            "https://api.github.com/repos/ShiMingXuanSimon/ClassScoreManageSystem/releases/latest");
         
         // 设置回调函数，让 libcurl 把收到的数据往 response 里塞
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_callback);
@@ -814,7 +814,7 @@ void auto_renew_score_and_rank() {
 
 // 主程序
 int main() {
-    // setConsoleEncoding(); // 设置控制台编码
+    setConsoleEncoding(); // 设置控制台编码
     log("程序启动", "INFO");
     log("程序启动", "DEBUG");
 
